@@ -3,9 +3,7 @@ package com.zomicc.ainews;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.view.KeyEvent;
 import android.view.View;
 import android.webkit.WebChromeClient;
@@ -17,6 +15,7 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.Toast;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.ByteArrayOutputStream;
@@ -24,6 +23,7 @@ import java.io.ByteArrayOutputStream;
 public class MainActivity extends Activity {
     private WebView wv;
     private ProgressBar progress;
+    private Button bRefresh;
     private static final String AIHOT = "https://aihot.news";
     private static final String[] PURE_PATHS = {
             "/storage/emulated/0/NanoMuse_workspace/ai-pure/index.html",
@@ -54,10 +54,10 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { loadPure(); }
         });
 
-        Button bRefresh = new Button(this);
+        bRefresh = new Button(this);
         bRefresh.setText("↻");
         bRefresh.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { wv.reload(); }
+            @Override public void onClick(View v) { doRefresh(); }
         });
 
         LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -87,12 +87,17 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 progress.setVisibility(View.VISIBLE);
+                progress.setProgress(15);
             }
             @Override public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
+                endRefresh();
+                Toast.makeText(MainActivity.this, "已刷新 ✓", Toast.LENGTH_SHORT).show();
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) {
+                    progress.setVisibility(View.GONE);
+                    endRefresh();
                     showError(String.valueOf(error.getDescription()));
                 }
             }
@@ -112,7 +117,23 @@ public class MainActivity extends Activity {
         wv.loadUrl(AIHOT);
     }
 
-    /** 直接 Java 读文件内容注入 WebView，绕过 file:// 的符号链接与策略限制 */
+    private void doRefresh() {
+        bRefresh.setText("刷新中…");
+        bRefresh.setEnabled(false);
+        progress.setVisibility(View.VISIBLE);
+        progress.setProgress(10);
+        wv.reload();
+        // file:// 等 loadData 类加载可能不触发 onPageStarted，兜底 4 秒后结束
+        wv.postDelayed(new Runnable() {
+            @Override public void run() { endRefresh(); }
+        }, 4000);
+    }
+
+    private void endRefresh() {
+        if (bRefresh != null) { bRefresh.setText("↻"); bRefresh.setEnabled(true); }
+        progress.setVisibility(View.GONE);
+    }
+
     private void loadPure() {
         File found = null;
         for (String p : PURE_PATHS) {
@@ -120,7 +141,6 @@ public class MainActivity extends Activity {
             if (f.exists() && f.canRead()) { found = f; break; }
         }
         if (found == null) {
-            // 尝试申请"所有文件访问"
             if (!hasAllFiles() && !pendingPermReq) {
                 pendingPermReq = true;
                 requestAllFiles();
@@ -144,7 +164,7 @@ public class MainActivity extends Activity {
     }
 
     private boolean hasAllFiles() {
-        if (Build.VERSION.SDK_INT >= 30) {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
             try { return Environment.isExternalStorageManager(); } catch (Throwable t) { return false; }
         }
         return true;
