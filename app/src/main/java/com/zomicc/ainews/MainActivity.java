@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
         });
 
         Button bPure = new Button(this);
-        bPure.setText("纯净源");
+        bPure.setText("信息过滤聚合");
         bPure.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { loadPure(); }
         });
@@ -190,7 +190,7 @@ public class MainActivity extends Activity {
                 + "<body style='font-family:sans-serif;padding:32px;text-align:center'>"
                 + "<h2>加载失败</h2><p>" + (desc == null ? "" : desc) + "</p>"
                 + "<p><a href='reload'>重新加载 AIHOT</a></p>"
-                + "<p><a href='retry'>打开纯净源</a></p>"
+                + "<p><a href='retry'>打开信息过滤聚合</a></p>"
                 + "</body></html>", "text/html", "UTF-8", null);
     }
 
