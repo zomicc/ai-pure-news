@@ -2,10 +2,10 @@ package com.zomicc.ainews;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
-import android.view.Gravity;
+import android.os.Environment;
 import android.view.KeyEvent;
 import android.view.View;
 import android.webkit.WebChromeClient;
@@ -18,15 +18,19 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.ByteArrayOutputStream;
 
 public class MainActivity extends Activity {
     private WebView wv;
     private ProgressBar progress;
     private static final String AIHOT = "https://aihot.news";
-    private static final String PURE_PATH = "/sdcard/NanoMuse_workspace/ai-pure/index.html";
+    private static final String[] PURE_PATHS = {
+            "/storage/emulated/0/NanoMuse_workspace/ai-pure/index.html",
+            "/sdcard/NanoMuse_workspace/ai-pure/index.html"
+    };
     private static final int REQ_ALL_FILES = 1;
-    private boolean pendingPure = false;
-    private boolean loadErrored = false;
+    private boolean pendingPermReq = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -35,7 +39,6 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
 
-        // 顶栏：AIHOT / 纯净源 / ↻
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
 
@@ -57,17 +60,14 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { wv.reload(); }
         });
 
-        LinearLayout.LayoutParams bpWide = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        LinearLayout.LayoutParams bpSmall = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams small = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT);
-        bar.addView(bAihot, bpWide);
-        bar.addView(bPure, bpWide);
-        bar.addView(bRefresh, bpSmall);
+        bar.addView(bAihot, wide);
+        bar.addView(bPure, wide);
+        bar.addView(bRefresh, small);
 
-        // 顶部细进度条
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 6));
         progress.setMax(100);
         progress.getProgressDrawable().setColorFilter(0xFF0f766e, android.graphics.PorterDuff.Mode.SRC_IN);
 
@@ -76,35 +76,29 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);
-        s.setAllowContentAccess(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         wv.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
                 if ("open-permission".equals(url)) { requestAllFiles(); return true; }
+                if ("retry".equals(url)) { loadPure(); return true; }
+                if ("reload".equals(url)) { wv.loadUrl(AIHOT); return true; }
                 return false;
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-                loadErrored = false; progress.setVisibility(View.VISIBLE);
+                progress.setVisibility(View.VISIBLE);
             }
             @Override public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
-                if (loadErrored && PURE_PATH.replaceFirst("^file://", "").equals(view.getUrl().replaceFirst("^file://", ""))) {
-                    loadPure(); // 纯净源文件刚生成/恢复时自动重载
-                }
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) {
-                    loadErrored = true;
-                    view.loadData("<html><head><meta charset='utf-8'></head>"
-                        + "<body style='font-family:sans-serif;padding:32px;text-align:center'>"
-                        + "<h2>加载失败</h2><p>网络不可用或页面出错。</p>"
-                        + "<p><a href='retry'><b>重试</b></a></p></body></html>", "text/html; charset=utf-8", null);
+                    showError(String.valueOf(error.getDescription()));
                 }
             }
         });
         wv.setWebChromeClient(new WebChromeClient() {
-            @Override public void onProgressChanged(WebView view, int newProgress) { progress.setProgress(newProgress); }
+            @Override public void onProgressChanged(WebView view, int p) { progress.setProgress(p); }
         });
 
         root.addView(bar, new LinearLayout.LayoutParams(
@@ -115,22 +109,68 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         setContentView(root);
-
         wv.loadUrl(AIHOT);
     }
 
+    /** 直接 Java 读文件内容注入 WebView，绕过 file:// 的符号链接与策略限制 */
     private void loadPure() {
-        File f = new File(PURE_PATH);
-        if (f.exists()) {
-            wv.loadUrl("file://" + f.getAbsolutePath());
-        } else {
-            wv.loadData("<html><head><meta charset='utf-8'></head>"
-                    + "<body style='font-family:sans-serif;padding:24px'>"
-                    + "<h2>暂无今日简报</h2>"
-                    + "<p>让 nanoMuse 生成今日纯净简报后，回到这里点「↻」刷新。</p>"
-                    + "<p>若始终无法读取，<a href='open-permission'>点此授权「所有文件访问」</a>。</p>"
-                    + "</body></html>", "text/html; charset=utf-8", null);
+        File found = null;
+        for (String p : PURE_PATHS) {
+            File f = new File(p);
+            if (f.exists() && f.canRead()) { found = f; break; }
         }
+        if (found == null) {
+            // 尝试申请"所有文件访问"
+            if (!hasAllFiles() && !pendingPermReq) {
+                pendingPermReq = true;
+                requestAllFiles();
+                return;
+            }
+            showNoData();
+            return;
+        }
+        try {
+            FileInputStream in = new FileInputStream(found);
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+            in.close();
+            String html = new String(bos.toByteArray(), "UTF-8");
+            wv.loadDataWithBaseURL("https://local.ai-pure/", html, "text/html", "UTF-8", null);
+        } catch (Throwable t) {
+            showNoData();
+        }
+    }
+
+    private boolean hasAllFiles() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            try { return Environment.isExternalStorageManager(); } catch (Throwable t) { return false; }
+        }
+        return true;
+    }
+
+    private void showNoData() {
+        String diag = "<p style='color:#888;font-size:12px'>诊断：文件未找到或无读取权限<br>"
+                + "查找路径：" + PURE_PATHS[0] + "</p>";
+        wv.loadDataWithBaseURL("https://local.ai-pure/",
+                "<html><head><meta charset='utf-8'></head>"
+                + "<body style='font-family:sans-serif;padding:24px'>"
+                + "<h2>暂无今日简报</h2>"
+                + "<p>点下方链接授权「所有文件访问」，然后点 ↻ 刷新。</p>"
+                + "<p><a href='open-permission'><b>点此授权「所有文件访问」</b></a></p>"
+                + "<p><a href='retry'>重试</a></p>" + diag
+                + "</body></html>", "text/html", "UTF-8", null);
+    }
+
+    private void showError(String desc) {
+        wv.loadDataWithBaseURL("https://local.ai-pure/",
+                "<html><head><meta charset='utf-8'></head>"
+                + "<body style='font-family:sans-serif;padding:32px;text-align:center'>"
+                + "<h2>加载失败</h2><p>" + (desc == null ? "" : desc) + "</p>"
+                + "<p><a href='reload'>重新加载 AIHOT</a></p>"
+                + "<p><a href='retry'>打开纯净源</a></p>"
+                + "</body></html>", "text/html", "UTF-8", null);
     }
 
     private void requestAllFiles() {
@@ -148,7 +188,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_ALL_FILES) loadPure();
+        if (requestCode == REQ_ALL_FILES) { pendingPermReq = false; loadPure(); }
     }
 
     @Override
