@@ -101,6 +101,14 @@ public class MainActivity extends Activity {
                 if ("open-permission".equals(url)) { requestAllFiles(); return true; }
                 if ("retry".equals(url)) { if (mode == 2) loadAgent(); else loadPure(); return true; }
                 if ("reload".equals(url)) { wv.loadUrl(AIHOT); return true; }
+                if (url.startsWith("http")) {
+                    boolean internal = url.contains("aihot.news") || url.startsWith("https://local.ai-pure/");
+                    if (!internal) {
+                        try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))); }
+                        catch (Exception ignored) { }
+                        return true;
+                    }
+                }
                 return false;
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
