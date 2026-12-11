@@ -115,7 +115,7 @@ public class MainActivity extends Activity {
                             + "3) 给出值得继续追问的 3 个问题。";
                     android.content.ClipboardManager cb = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                     cb.setPrimaryClip(android.content.ClipData.newPlainText("ai-pure", ask));
-                    Toast.makeText(this, "提问已复制，到 DeepSeek 粘贴发送即可", Toast.LENGTH_LONG).show();
+                    Toast.makeText(MainActivity.this, "提问已复制，到 DeepSeek 粘贴发送即可", Toast.LENGTH_LONG).show();
                     Intent di = getPackageManager().getLaunchIntentForPackage("com.deepseek.chat");
                     if (di != null) { startActivity(di); }
                     else { wv.loadUrl("https://chat.deepseek.com/"); }
