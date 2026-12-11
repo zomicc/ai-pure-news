@@ -101,6 +101,26 @@ public class MainActivity extends Activity {
                 if ("open-permission".equals(url)) { requestAllFiles(); return true; }
                 if ("retry".equals(url)) { if (mode == 2) loadAgent(); else loadPure(); return true; }
                 if ("reload".equals(url)) { wv.loadUrl(AIHOT); return true; }
+                if (url.startsWith("ds:")) {
+                    String payload = url.substring(3);
+                    String[] parts = payload.split("\\|", 2);
+                    String dTitle = "", dLink = "";
+                    try {
+                        dTitle = java.net.URLDecoder.decode(parts[0], "UTF-8");
+                        if (parts.length > 1) dLink = java.net.URLDecoder.decode(parts[1], "UTF-8");
+                    } catch (Exception ignored) { }
+                    String ask = "这条 AI 资讯：【" + dTitle + "】 " + dLink
+                            + "\n\n请帮我：1) 梳理来龙去脉与关键事实（注明哪些未经证实）；"
+                            + "2) 分析对一名做 AI Agent / 多智能体开发的全栈工程师有什么影响；"
+                            + "3) 给出值得继续追问的 3 个问题。";
+                    android.content.ClipboardManager cb = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    cb.setPrimaryClip(android.content.ClipData.newPlainText("ai-pure", ask));
+                    Toast.makeText(this, "提问已复制，到 DeepSeek 粘贴发送即可", Toast.LENGTH_LONG).show();
+                    Intent di = getPackageManager().getLaunchIntentForPackage("com.deepseek.chat");
+                    if (di != null) { startActivity(di); }
+                    else { wv.loadUrl("https://chat.deepseek.com/"); }
+                    return true;
+                }
                 if (url.startsWith("http")) {
                     boolean internal = url.contains("aihot.news") || url.startsWith("https://local.ai-pure/");
                     if (!internal) {
