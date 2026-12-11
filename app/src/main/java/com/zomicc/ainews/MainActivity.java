@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
     };
     private static final int REQ_ALL_FILES = 1;
     private boolean pendingPermReq = false;
-    private int mode = 0; // 0=AIHOT 1=纯净 2=Agent
+    private int mode = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -101,30 +101,11 @@ public class MainActivity extends Activity {
                 if ("open-permission".equals(url)) { requestAllFiles(); return true; }
                 if ("retry".equals(url)) { if (mode == 2) loadAgent(); else loadPure(); return true; }
                 if ("reload".equals(url)) { wv.loadUrl(AIHOT); return true; }
-                if (url.startsWith("ds:")) {
-                    String payload = url.substring(3);
-                    String[] parts = payload.split("\\|", 2);
-                    String dTitle = "", dLink = "";
-                    try {
-                        dTitle = java.net.URLDecoder.decode(parts[0], "UTF-8");
-                        if (parts.length > 1) dLink = java.net.URLDecoder.decode(parts[1], "UTF-8");
-                    } catch (Exception ignored) { }
-                    String ask = "这条 AI 资讯：【" + dTitle + "】 " + dLink
-                            + "\n\n请帮我：1) 梳理来龙去脉与关键事实（注明哪些未经证实）；"
-                            + "2) 分析对一名做 AI Agent / 多智能体开发的全栈工程师有什么影响；"
-                            + "3) 给出值得继续追问的 3 个问题。";
-                    android.content.ClipboardManager cb = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    cb.setPrimaryClip(android.content.ClipData.newPlainText("ai-pure", ask));
-                    Toast.makeText(MainActivity.this, "提问已复制，到 DeepSeek 粘贴发送即可", Toast.LENGTH_LONG).show();
-                    Intent di = getPackageManager().getLaunchIntentForPackage("com.deepseek.chat");
-                    if (di != null) { startActivity(di); }
-                    else { wv.loadUrl("https://chat.deepseek.com/"); }
-                    return true;
-                }
+                if (url.startsWith("ds:")) { handleDeepSeek(url.substring(3)); return true; }
                 if (url.startsWith("http")) {
                     boolean internal = url.contains("aihot.news") || url.startsWith("https://local.ai-pure/");
                     if (!internal) {
-                        try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))); }
+                        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
                         catch (Exception ignored) { }
                         return true;
                     }
@@ -160,10 +141,79 @@ public class MainActivity extends Activity {
         wv.loadUrl(AIHOT);
     }
 
-    private void loadPure() { loadLocal(PURE_PATHS, "纯净简报", "open-permission", "retry"); }
-    private void loadAgent() { loadLocal(AGENT_PATHS, "Agent 智能体", "open-permission", "retry"); }
+    /** 处理 ds:标题|链接 —— 复制提问词 + 拉起 DeepSeek */
+    private void handleDeepSeek(String payload) {
+        String dTitle = "", dLink = "";
+        try {
+            String[] parts = java.net.URLDecoder.decode(payload, "UTF-8").split("\\|", 2);
+            dTitle = parts[0];
+            if (parts.length > 1) dLink = parts[1];
+        } catch (Exception ignored) { }
+        String ask = "这条 AI 资讯：【" + dTitle + "】 " + dLink
+                + "\n\n请帮我：1) 梳理来龙去脉与关键事实（注明哪些未经证实）；"
+                + "2) 分析对一名做 AI Agent / 多智能体开发的全栈工程师有什么影响；"
+                + "3) 给出值得继续追问的 3 个问题。";
+        android.content.ClipboardManager cb = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        cb.setPrimaryClip(android.content.ClipData.newPlainText("ai-pure", ask));
+        Intent di = deepseekIntent();
+        Toast.makeText(this, di != null
+                ? "提问已复制，粘贴发送即可"
+                : "提问已复制；未找到本地 DeepSeek，已打开网页版",
+                Toast.LENGTH_LONG).show();
+        if (di != null) startActivity(di);
+        else wv.loadUrl("https://chat.deepseek.com/");
+    }
 
-    private void loadLocal(String[] paths, String title, String permLink, String retryLink) {
+    /** 找到 DeepSeek：记忆包名优先 → 常见包名 → 全盘扫描。找到即永久记忆 */
+    private Intent deepseekIntent() {
+        String pkg = deepseekPkg();
+        if (pkg == null) return null;
+        android.content.SharedPreferences sp = getSharedPreferences("ai-pure", MODE_PRIVATE);
+        if (!sp.getBoolean("ds_pkg_known", false)) {
+            sp.edit().putBoolean("ds_pkg_known", true).apply();
+            Toast.makeText(this, "已记住 DeepSeek（" + pkg + "），以后直接打开", Toast.LENGTH_LONG).show();
+        }
+        return getPackageManager().getLaunchIntentForPackage(pkg);
+    }
+
+    private String deepseekPkg() {
+        android.content.pm.PackageManager pm = getPackageManager();
+        android.content.SharedPreferences sp = getSharedPreferences("ai-pure", MODE_PRIVATE);
+        String saved = sp.getString("ds_pkg", "");
+        if (!saved.isEmpty()) {
+            if (pm.getLaunchIntentForPackage(saved) != null) return saved;
+            sp.edit().remove("ds_pkg").apply();
+        }
+        String[] cands = {"com.deepseek.chat", "com.deepseek.ai", "com.deepseek",
+                          "ai.deepseek", "com.deepseek.chat.cn", "com.deepseek.chatbase"};
+        for (String c : cands) {
+            if (pm.getLaunchIntentForPackage(c) != null) {
+                sp.edit().putString("ds_pkg", c).apply();
+                return c;
+            }
+        }
+        try {
+            for (android.content.pm.PackageInfo pi : pm.getInstalledPackages(0)) {
+                if (pi.packageName == null) continue;
+                String pn = pi.packageName.toLowerCase();
+                boolean hit = pn.contains("deepseek");
+                if (!hit && pi.applicationInfo != null) {
+                    String lb = String.valueOf(pm.getApplicationLabel(pi.applicationInfo)).toLowerCase();
+                    hit = lb.contains("deepseek");
+                }
+                if (hit && pm.getLaunchIntentForPackage(pi.packageName) != null) {
+                    sp.edit().putString("ds_pkg", pi.packageName).apply();
+                    return pi.packageName;
+                }
+            }
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
+    private void loadPure() { loadLocal(PURE_PATHS, "纯净简报"); }
+    private void loadAgent() { loadLocal(AGENT_PATHS, "Agent 智能体"); }
+
+    private void loadLocal(String[] paths, String title) {
         File found = null;
         for (String p : paths) {
             File f = new File(p);
@@ -175,15 +225,12 @@ public class MainActivity extends Activity {
                 requestAllFiles();
                 return;
             }
-            String diag = "<p style='color:#888;font-size:12px'>诊断：文件未找到或无读取权限<br>"
-                    + "查找路径：" + paths[0] + "</p>";
             wv.loadDataWithBaseURL("https://local.ai-pure/",
                     "<html><head><meta charset='utf-8'></head>"
                     + "<body style='font-family:sans-serif;padding:24px'>"
                     + "<h2>暂无" + title + "内容</h2>"
                     + "<p>让 nanoMuse 生成后，回到这里刷新。</p>"
-                    + "<p><a href='" + permLink + "'><b>点此授权「所有文件访问」</b></a></p>"
-                    + "<p><a href='" + retryLink + "'>重试</a></p>" + diag
+                    + "<p><a href='open-permission'><b>点此授权「所有文件访问」</b></a></p>"
                     + "</body></html>", "text/html", "UTF-8", null);
             return;
         }
