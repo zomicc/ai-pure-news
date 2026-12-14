@@ -56,12 +56,6 @@ def jarr(txt):
 
 def esc(s): return html.escape(str(s or ""), quote=True)
 
-def dslink(title, url):
-    """构造"问 DeepSeek"链接：APK 拦截 ds: 后复制提示词并拉起 DeepSeek"""
-    payload = urllib.parse.quote((str(title) or "")[:120] + "|" + (url or ""), safe="")
-    return '<div class="dsrow"><a href="ds:' + payload + '">🤖 问 DeepSeek</a></div>'
-
-
 
 # ============ 1) 生态地图：主流 Agent 框架/协议实时状态 ============
 ECOSYSTEM = [
@@ -261,7 +255,7 @@ def card(i, x, badge="b-a"):
     if z(i, "why_zh"): parts.append(f'<div class="why">为什么重要：{esc(z(i,"why_zh"))}</div>')
     parts.append(f'<div class="meta"><span class="tag">{esc(z(i,"tag",x.get("note","")))}</span>{esc(x["source"])}'
                  + (f' · ★{x["score"]}' if x.get("score") else "")
-                 + (f' · {esc(x.get("date"))}' if x.get("date") else "") + '</div>' + dslink(z(i,'title_zh',x['title']), x.get('url','')))
+                 + (f' · {esc(x.get("date"))}' if x.get("date") else "") + '</div>')
     return '<div class="card">' + "".join(parts) + '</div>'
 
 def deep_card(i, x):
@@ -276,7 +270,7 @@ def deep_card(i, x):
                           ("after", "有了它之后", ""), ("value", "对你的价值", "v"), ("essence", "本质", "e")):
         if d.get(key):
             parts.append(f'<div class="drow {cls}"><b>{lab}</b>{esc(d[key])}</div>')
-    parts.append(f'<div class="meta"><span class="tag">{esc(z(i,"tag","框架"))}</span>{esc(x["source"])} · ★{x.get("score",0)}</div>' + dslink(z(i,'title_zh',x['title']), x.get('url','')))
+    parts.append(f'<div class="meta"><span class="tag">{esc(z(i,"tag","框架"))}</span>{esc(x["source"])} · ★{x.get("score",0)}</div>')
     return '<div class="card">' + "".join(parts) + '</div>'
 
 eco_rows = "".join(
@@ -329,11 +323,6 @@ h2 .n {{ font-size:11px; font-weight:700; color:var(--teal); background:#ecfdf5;
 .drow.v b {{ color:#b45309; background:#fffbeb; border-color:#fde68a }}
 .drow.e {{ color:#92400e; background:#fffbeb; border-left:3px solid #f59e0b; border-radius:0 8px 8px 0; padding:6px 10px }}
 .drow.e b {{ color:#92400e; background:#fef3c7; border-color:#fcd34d }}
-    .dsrow {{{{ margin-top:8px }}}}
-    .dsrow a {{{{ display:inline-block; font-size:11.5px; color:var(--teal);
-                background:#f0fdfa; border:1px solid #a7f3d0; border-radius:6px;
-                padding:2px 9px; text-decoration:none }}}}
-    .dsrow a:active {{{{ background:#ccfbf1 }}}}
 .meta {{ font-size:11px; color:var(--muted); margin-top:8px }}
       .meta {{ color:#a8b6c6 }}
 .tag {{ display:inline-block; font-size:11px; color:var(--teal); background:#f0fdfa; border:1px solid #a7f3d0; border-radius:5px; padding:0 6px; margin-right:6px }}
@@ -394,8 +383,6 @@ html.dark .drow b, html.dark .tag {{ background:#134e4a; border-color:#115e59; c
     html.dark .monitor {{ background:var(--card) }}
     html.dark .mname {{ color:#f1f5f9 }}
     html.dark .totop {{ background:#f1f5f9; color:#0f172a }}
-      .dsrow a {{{{ background:#134e4a; border-color:#115e59; color:#99f6e4 }}}}
-
     /* 系统深色（未手动指定时生效）*/
     @media (prefers-color-scheme: dark) {{
       html:not(.light) {{ --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --muted:#94a3b8;
@@ -423,8 +410,6 @@ html.dark .drow b, html.dark .tag {{ background:#134e4a; border-color:#115e59; c
       html:not(.light) .monitor {{ background:var(--card) }}
       html:not(.light) .mname {{ color:#f1f5f9 }}
       html:not(.light) .totop {{ background:#f1f5f9; color:#0f172a }}
-      .dsrow a {{{{ background:#134e4a; border-color:#115e59; color:#99f6e4 }}}}
-
     }}
     .topbar {{ position:sticky; top:0; z-index:50; margin:-12px -13px 10px;
               padding:9px 13px 0; background:rgba(244,244,242,.97);

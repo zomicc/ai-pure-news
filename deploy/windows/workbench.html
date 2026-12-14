@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 纯净简报 · 工作台</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0d1117; color: #e6edf3; font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  .tabs { display: flex; align-items: center; gap: 6px; padding: 8px 14px; background: #010409; border-bottom: 1px solid #21262d; flex-shrink: 0; }
+  .tabs .logo { font-weight: 700; font-size: 14px; margin-right: 10px; color: #58a6ff; white-space: nowrap; }
+  .tab { padding: 6px 16px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: #8b949e; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .tab:hover { color: #e6edf3; background: #161b22; }
+  .tab.on { color: #e6edf3; background: #161b22; border-color: #30363d; }
+  .tab .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+  .views { flex: 1; position: relative; }
+  .views iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #0d1117; display: none; }
+  .views iframe.on { display: block; }
+  .aihot-pane { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0d1117; }
+  .aihot-pane.on { display: flex; }
+  .aihot-pane .card { border: 1px solid #30363d; border-radius: 12px; padding: 28px 36px; text-align: center; background: #161b22; }
+  .aihot-pane h3 { font-size: 18px; margin-bottom: 8px; }
+  .aihot-pane p { font-size: 13px; color: #8b949e; margin-bottom: 16px; }
+  .aihot-pane a.btn { display: inline-block; padding: 8px 22px; border-radius: 8px; background: #238636; color: #fff; text-decoration: none; font-size: 14px; font-weight: 600; }
+  .aihot-pane a.btn:hover { background: #2ea043; }
+</style>
+</head>
+<body>
+  <div class="tabs">
+    <span class="logo">🐱 AI纯净简报</span>
+    <button class="tab on" data-v="v-daily"><span class="dot" style="background:#3fb950"></span>综合简报</button>
+    <button class="tab" data-v="v-agent"><span class="dot" style="background:#bc8cff"></span>智能体</button>
+    <button class="tab" data-v="v-aihot"><span class="dot" style="background:#d29922"></span>AIHOT</button>
+  </div>
+  <div class="views">
+    <iframe id="v-daily" class="on" src="index.html"></iframe>
+    <iframe id="v-agent" src="agent.html"></iframe>
+    <iframe id="v-agent" src="agent.html"></iframe>
+    <div class="aihot-pane" id="v-aihot">
+      <div class="card">
+        <h3>🇨🇳 AIHOT · 国产 AI 动态</h3>
+        <p>站点禁止被嵌入网页（X-Frame-Options），点击下面按钮在新标签页打开</p>
+        <a class="btn" href="https://aihot.news/" target="_blank">打开 aihot.news ↗</a>
+      </div>
+    </div>
+  </div>
+<script>
+  var tabs = document.querySelectorAll('.tab');
+  var last = null;
+  try { last = localStorage.getItem('aipure-tab'); } catch (e) {}
+  function activate(v) {
+    tabs.forEach(function (t) { t.classList.toggle('on', t.dataset.v === v); });
+    document.querySelectorAll('.views iframe').forEach(function (f) { f.classList.toggle('on', f.id === v); });
+    document.getElementById('v-aihot').classList.toggle('on', v === 'v-aihot');
+    try { localStorage.setItem('aipure-tab', v); } catch (e) {}
+  }
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      activate(t.dataset.v);
+      if (t.dataset.v === 'v-aihot') window.open('https://aihot.news/', '_blank');
+    });
+  });
+  if (last && last !== 'v-aihot' && document.getElementById(last)) activate(last);
+</script>
+</body>
+</html>

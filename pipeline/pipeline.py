@@ -443,12 +443,6 @@ def deep_tools(tool_items):
 # ---------- 4) 组装 ----------
 def esc(s): return html.escape(str(s or ""), quote=True)
 
-def dslink(title, url):
-    """构造"问 DeepSeek"链接：APK 拦截 ds: 后复制提示词并拉起 DeepSeek"""
-    payload = urllib.parse.quote((str(title) or "")[:120] + "|" + (url or ""), safe="")
-    return '<div class="dsrow"><a href="ds:' + payload + '">🤖 问 DeepSeek</a></div>'
-
-
 def card(i, x, badge):
     tzh = z(i, "title_zh", x["title"])
     summ = z(i, "summary_zh", "")
@@ -467,7 +461,7 @@ def card(i, x, badge):
     return (f'<div class="{_cls}">{badge_html and badge_html}'
             f'<div class="t"><a href="{esc(x["url"])}">{esc(tzh)}</a></div>'
             f'{summ_html}{why_html}{ess_html}'
-            f'<div class="meta"><span class="tag">{esc(tag)}</span>{_slowtag}{esc(x["source"])}{stars}{date_html}</div></div>' + dslink(tzh, x.get('url','')))
+            f'<div class="meta"><span class="tag">{esc(tag)}</span>{_slowtag}{esc(x["source"])}{stars}{date_html}</div></div>')
 
 # 分级
 A_items, W_items, tools = [], [], []
@@ -510,7 +504,7 @@ def tool_card(i, x):
     if d.get("value"): parts.append(f'<div class="drow v"><b>对你的价值</b>{esc(d["value"])}</div>')
     if d.get("essence"): parts.append(f'<div class="drow e"><b>本质</b>{esc(d["essence"])}</div>')
     _dd = x.get("date") or ""
-    parts.append(f'<div class="meta"><span class="tag">{esc(z(i,"tag",x.get("note","")))}</span>{esc(x["source"])}{(" · " + esc(_dd)) if _dd else ""}</div>' + dslink(tzh, x.get('url','')))
+    parts.append(f'<div class="meta"><span class="tag">{esc(z(i,"tag",x.get("note","")))}</span>{esc(x["source"])}{(" · " + esc(_dd)) if _dd else ""}</div>')
     return '<div class="card">' + "".join(parts) + '</div>'
 tool_html = "".join(tool_card(i, x) for i, x in tools)
 paper_html = "".join(
@@ -620,11 +614,6 @@ page = f"""<!DOCTYPE html>
     .drow.e {{ color:#92400e; background:#fffbeb; border-left:3px solid #f59e0b;
               border-radius:0 8px 8px 0; padding:6px 10px }}
     .drow.e b {{ color:#92400e; background:#fef3c7; border-color:#fcd34d }}
-    .dsrow {{{{ margin-top:8px }}}}
-    .dsrow a {{{{ display:inline-block; font-size:11.5px; color:var(--teal);
-                background:#f0fdfa; border:1px solid #a7f3d0; border-radius:6px;
-                padding:2px 9px; text-decoration:none }}}}
-    .dsrow a:active {{{{ background:#ccfbf1 }}}}
     .meta {{ font-size:11px; color:var(--muted); margin-top:8px }}
       .meta {{ color:#a8b6c6 }}
     .tag {{ display:inline-block; font-size:11px; color:var(--teal); background:#f0fdfa;

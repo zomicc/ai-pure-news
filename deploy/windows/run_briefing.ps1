@@ -1,0 +1,10 @@
+$env:Z_AI_API_KEY = [Environment]::GetEnvironmentVariable('Z_AI_API_KEY','User')
+$env:GITHUB_TOKEN = [Environment]::GetEnvironmentVariable('GITHUB_TOKEN','User')
+$env:PYTHONIOENCODING = 'utf-8'
+if (-not $env:Z_AI_API_KEY) { Write-Output 'ERR: Z_AI_API_KEY missing'; exit 1 }
+Set-Location $PSScriptRoot
+python pipeline.py
+if ($LASTEXITCODE -ne 0) { Write-Output 'ERR: pipeline failed'; exit 1 }
+python agent_pipeline.py
+if ($LASTEXITCODE -ne 0) { Write-Output 'ERR: agent_pipeline failed'; exit 1 }
+Write-Output '=== DONE ==='
