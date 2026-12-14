@@ -3,7 +3,7 @@
 # 端点：智谱 coding 专用端点（Coding Plan key 必须用这个，通用端点会报 1309）
 import json, re, html, urllib.request, datetime, os, sys
 
-OUT_DIR = "/var/minis/mounts/NanoMuse_workspace/ai-pure"
+OUT_DIR = os.environ.get("AIPURE_OUT") or "/var/minis/mounts/NanoMuse_workspace/ai-pure"
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131 Safari/537.36"
 API = "https://open.bigmodel.cn/api/coding/paas/v4/chat/completions"
 MODEL = "glm-5.3-flashx"

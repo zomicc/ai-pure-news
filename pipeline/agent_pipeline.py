@@ -2,7 +2,7 @@
 # Agent 智能体专区管线：抓取 → 过滤 → LLM 深度解读 → 生成 agent.html
 import json, re, html, os, urllib.request, datetime, gzip, zlib, base64
 
-OUT_DIR = "/var/minis/mounts/NanoMuse_workspace/ai-pure"
+OUT_DIR = os.environ.get("AIPURE_OUT") or "/var/minis/mounts/NanoMuse_workspace/ai-pure"
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131 Safari/537.36"
 API = "https://open.bigmodel.cn/api/coding/paas/v4/chat/completions"
 MODEL = "glm-5.3-flashx"
